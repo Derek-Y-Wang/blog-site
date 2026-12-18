@@ -11,7 +11,7 @@ description: How I set up a new M6 Mac mini as an always-on personal server for 
 
 I recently picked up a new **Mac mini (Apple M6, 12-core, 24 GB unified memory, 512 GB internal SSD)** to run as a quiet, always-on personal server. The main goal is to have a dedicated machine that can run **agentic tasks, automated workflows, and local AI models when needed**—without tying up my main laptop, and at a fraction of the noise and power draw of a traditional tower server.
 
-Its first permanent service is self-hosting phone photo and video backups for myself and family using [Immich](https://immich.app)—a private, self-hosted alternative to Google Photos with face recognition, smart search, and automatic background sync. Because this machine also needs to stay ready for agentic workloads, workflows, and local models, that shaped the entire build: zero media written to the internal disk, zero public ports exposed to the internet, automatic recovery after reboots, and an aggressive memory diet for background services.
+Its first permanent service is self-hosting phone photo and video backups for myself and family using [Immich](https://immich.app)—a private, self-hosted alternative to Google Photos with face recognition and automatic background sync. Because this machine also needs to stay ready for agentic workloads, workflows, and local models, that shaped the entire build: zero media written to the internal disk, zero public ports exposed to the internet, automatic recovery after reboots, and an aggressive memory diet for background services.
 
 Just like in my [shot-loop series](./part-4-agents-as-a-team), I leaned on coding agents to write the server configuration, scripts, and `launchd` jobs, verify container health, and tune memory usage, while I handled the physical drives, macOS UI toggles, and final calls.
 
@@ -49,7 +49,7 @@ Four per-user `launchd` agents handle the server lifecycle across reboots:
 | ---------------- | --------- | ---------------------------------------------------------------------------------------- |
 | Stack startup    | At login  | Waits for the media SSD and OrbStack, reads the DB password from Keychain, starts Immich |
 | Mount watchdog   | Every 60s | Checks that the media SSD is mounted; stops the stack if it vanishes                     |
-| Nightly ML batch | Overnight | Resumes Immich's AI queues, drains the backlog (up to 2 hours), then pauses them again   |
+| Nightly ML batch | Overnight | Starts the ML container, runs face recognition (up to 2 hours), then stops it again      |
 | Nightly backup   | Overnight | Syncs the media SSD to a dedicated backup drive (skips cleanly until one is attached)    |
 
 ## Containers and private remote access: OrbStack + Tailscale
@@ -61,7 +61,7 @@ For remote access, I avoided exposing anything to the public internet—no route
 - My own devices reach the server privately over my tailnet using MagicDNS.
 - For a family member, **Tailscale Machine Sharing** shares just this one machine with them—not the rest of my tailnet or home network—and does not count against the free plan's user limit.
 
-On the Immich side, I enabled **Folders**, **Tags**, and **Albums** in the web sidebar alongside the main chronological timeline. Once the first test photo uploaded, Immich automatically downloaded its local AI models—`ViT-B-32__openai` (~1.2 GB) for natural-language Smart Search and `buffalo_l` for Face Recognition—straight into the external media SSD's cache. Everything runs locally on the server; nothing is sent to third-party cloud APIs.
+On the Immich side, I enabled **Folders**, **Tags**, and **Albums** in the web sidebar alongside the main chronological timeline. Once the first test photo uploaded, Immich automatically downloaded its local face recognition model (`buffalo_l`) straight into the external media SSD's cache. Everything runs locally on the server; nothing is sent to third-party cloud APIs.
 
 ## Taming memory to leave room for agents, workflows, and local models
 
@@ -73,33 +73,35 @@ Out of the box, the server's memory footprint was much higher than I wanted:
 - **Idle and boot usage:** Even with almost no photos uploaded, OrbStack's host RAM sat around **2.5–3+ GB** at idle and spiked past **3.6 GB** right after boot (with `immich_postgres` alone taking **~570 MB**, `immich_server` **~730–865 MB**, and Linux VM overhead + file cache adding another **~1–1.5 GB**).
 - **Upload spikes:** As soon as phone uploads triggered face detection and CLIP indexing, `immich_machine_learning` loaded its models into memory and added another **1–3 GB**, pushing total host usage into the **4–5+ GB** range.
 
-For a personal server with one or two users, Immich's defaults are sized for much heavier traffic. Two changes brought that footprint under control without giving up any features:
+For a personal server with one or two users, Immich's defaults are sized for much heavier traffic. Two changes brought that footprint under control, at the cost of one feature I decided I could live without:
 
-### 1. Overnight AI batching
+### 1. Face recognition once a night, nothing else
 
 Instead of letting daytime photo uploads trigger CPU and RAM spikes while I am running agentic workflows or local models, I created a minimal-permission Immich API key (scoped strictly to queue read/update), stored it in the Keychain, and paused the four background ML queues (`smartSearch`, `faceDetection`, `facialRecognition`, and `ocr`).
 
-Daytime uploads save originals and generate thumbnails right away with zero AI spikes. Overnight, a scheduled script resumes all four queues, waits until every job finishes, and pauses them again. Because `immich_machine_learning` stays on standby (~150 MB, ~0% CPU) with its model unload timeout lowered from 300s to **60s**, live Smart Search still works on demand during the day and releases memory a minute later.
+Then I went one step further and turned off Smart Search (natural-language search like "dog on the beach") and OCR entirely. The only AI feature I actually care about is grouping photos by person, and that does not need to happen the moment a photo lands.
+
+So the `immich_machine_learning` container is now **stopped** for most of the day. At 4 AM a scheduled script starts it, waits for it to report healthy, resumes only the two face queues, waits until they drain, then pauses everything and stops the container again. Daytime uploads save originals and generate thumbnails right away; faces show up in the People view the next morning. Browsing, albums, the map, and search by person, place, date, or filename all keep working around the clock, because they read results already stored in Postgres.
 
 ### 2. Right-sizing the containers and VM
 
-Next, I capped OrbStack's VM memory from 12 GB down to **4 GB** (`orb config set memory_mib 4096`) and tuned the container limits in `docker-compose.yml`:
+Next, I cut OrbStack's VM from 12 GB and 12 vCPUs down to a **2.5 GB** cap and **4 vCPUs** (`orb config set memory_mib 2560`, `orb config set cpu 4`) and tuned the container limits in `docker-compose.yml`:
 
-- Postgres: `shared_buffers=128MB` and `effective_cache_size=512MB`
-- Immich server: `NODE_OPTIONS=--max-old-space-size=512`
-- Machine learning: `MACHINE_LEARNING_MODEL_TTL=60`
+- Postgres: `shared_buffers=64MB`, `work_mem=4MB`, and `effective_cache_size=512MB`
+- Immich server: `NODE_OPTIONS=--max-old-space-size=512`, plus `mimalloc` settings that return freed memory to the OS right away
+- Machine learning: single-threaded inference and a 60s model unload timeout, so the nightly face run fits inside the 2.5 GB cap
 
 Here is how memory usage changed from initial startup to the tuned idle state:
 
-| Component                          | Initial (out of the box)               | Tuned (idle)                      |
-| ---------------------------------- | -------------------------------------- | --------------------------------- |
-| `immich_postgres`                  | ~570 MB                                | **~58 MB**                        |
-| `immich_server`                    | ~730–865 MB                            | **~612 MB**                       |
-| `immich_machine_learning`          | ~150 MB idle _(+1–3 GB on upload)_     | **~152 MB** _(batched overnight)_ |
-| `immich_redis` (Valkey)            | ~10 MB                                 | **~10 MB**                        |
-| **Total containers**               | **~1.5 GB idle (3–4+ GB active)**      | **~833 MB**                       |
-| **OrbStack host RAM (VM + cache)** | **~2.5–3.6+ GB idle (4–5+ GB active)** | **~2.15 GB** _(4 GB hard cap)_    |
+| Component                          | Initial (out of the box)               | Tuned (idle)                    |
+| ---------------------------------- | -------------------------------------- | ------------------------------- |
+| `immich_postgres`                  | ~570 MB                                | **~85 MB**                      |
+| `immich_server`                    | ~730–865 MB                            | **~490 MB**                     |
+| `immich_machine_learning`          | ~150 MB idle _(+1–3 GB on upload)_     | **0 MB** _(runs only at 4 AM)_  |
+| `immich_redis` (Valkey)            | ~10 MB                                 | **~10 MB**                      |
+| **Total containers**               | **~1.5 GB idle (3–4+ GB active)**      | **~585 MB**                     |
+| **OrbStack host RAM (VM + cache)** | **~2.5–3.6+ GB idle (4–5+ GB active)** | **~1.8 GB** _(2.5 GB hard cap)_ |
 
 In theory, smaller Postgres buffers mean slightly more cold reads falling back to the OS cache and NVMe SSD, and a capped Node heap could make a massive one-time bulk import a few minutes slower. In practice, for one or two users on an NVMe SSD, browsing and phone backups are bottlenecked by Wi-Fi and Tailscale, not RAM—and the trade-off leaves **over 20 GB of unified memory** available for agentic tasks, workflows, and local models.
 
-Even at ~2.15 GB host RAM, most of what remains beyond the ~833 MB of containers is Linux VM overhead from 12 virtual CPUs and unreclaimed page cache. Trimming OrbStack down to 4 vCPUs with a 2.5 GB cap and tightening `mimalloc` purge settings should shave off another ~500 MB–1 GB whenever I want to push it further.
+Most of what remains beyond the ~585 MB of containers is the Linux VM itself and its file cache. When I need every last gigabyte for a large local model, I can stop OrbStack entirely for the duration of the run and get the whole ~1.8 GB back; photo backups simply wait until it comes back up.

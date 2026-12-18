@@ -7,17 +7,17 @@
 		<meta http-equiv="content-security-policy" content="">
 		<link href="/blog-site/_app/immutable/assets/Figure-bfb050a1.css" rel="stylesheet">
 		<link href="/blog-site/_app/immutable/assets/Header-f3c0c912.css" rel="stylesheet">
-		<link rel="modulepreload" href="/blog-site/_app/immutable/start-dc66e725.js">
+		<link rel="modulepreload" href="/blog-site/_app/immutable/start-2105b0b2.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/index-571d21ce.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/singletons-d1e81c09.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/paths-2cc239d7.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/components/layout.svelte-e024c181.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/modules/pages/_layout.js-9cbb603b.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/_layout-da46b06b.js">
-		<link rel="modulepreload" href="/blog-site/_app/immutable/components/pages/posts/mac-mini-server/_page.md-83c203b8.js">
+		<link rel="modulepreload" href="/blog-site/_app/immutable/components/pages/posts/mac-mini-server/_page.md-f2e0a1bf.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/Figure-863eb4b7.js">
 		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/Header-0e7d9e8e.js">
-		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/_page-f8d54527.js"><title>Setting up a Mac mini server · Derek Wang</title><!-- HEAD_svelte-hvr9bc_START --><meta name="description" content="How I set up a new M6 Mac mini as an always-on personal server for agentic tasks, workflows, local AI models, and self-hosted photo backups on external NVMe storage."><!-- HEAD_svelte-hvr9bc_END -->
+		<link rel="modulepreload" href="/blog-site/_app/immutable/chunks/_page-316da28c.js"><title>Setting up a Mac mini server · Derek Wang</title><!-- HEAD_svelte-hvr9bc_START --><meta name="description" content="How I set up a new M6 Mac mini as an always-on personal server for agentic tasks, workflows, local AI models, and self-hosted photo backups on external NVMe storage."><!-- HEAD_svelte-hvr9bc_END -->
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">
@@ -31,7 +31,7 @@
 	<article class="svelte-2wrpi"><h1 class="svelte-2wrpi">Setting up a Mac mini server</h1>
 		<p class="date svelte-2wrpi">December 17, 2026</p>
 		<p>I recently picked up a new <strong>Mac mini (Apple M6, 12-core, 24 GB unified memory, 512 GB internal SSD)</strong> to run as a quiet, always-on personal server. The main goal is to have a dedicated machine that can run <strong>agentic tasks, automated workflows, and local AI models when needed</strong>—without tying up my main laptop, and at a fraction of the noise and power draw of a traditional tower server.</p>
-<p>Its first permanent service is self-hosting phone photo and video backups for myself and family using <a href="https://immich.app" rel="nofollow">Immich</a>—a private, self-hosted alternative to Google Photos with face recognition, smart search, and automatic background sync. Because this machine also needs to stay ready for agentic workloads, workflows, and local models, that shaped the entire build: zero media written to the internal disk, zero public ports exposed to the internet, automatic recovery after reboots, and an aggressive memory diet for background services.</p>
+<p>Its first permanent service is self-hosting phone photo and video backups for myself and family using <a href="https://immich.app" rel="nofollow">Immich</a>—a private, self-hosted alternative to Google Photos with face recognition and automatic background sync. Because this machine also needs to stay ready for agentic workloads, workflows, and local models, that shaped the entire build: zero media written to the internal disk, zero public ports exposed to the internet, automatic recovery after reboots, and an aggressive memory diet for background services.</p>
 <p>Just like in my <a href="./part-4-agents-as-a-team">shot-loop series</a>, I leaned on coding agents to write the server configuration, scripts, and <code>launchd</code> jobs, verify container health, and tune memory usage, while I handled the physical drives, macOS UI toggles, and final calls.</p>
 <h2>Hardware and the one hard storage rule</h2>
 <p>Apple’s internal storage upgrades are expensive, and a 512 GB boot drive fills up quickly once you start storing years of 4K phone videos. Instead of paying for internal capacity, I paired the Mac mini with two external PCIe NVMe SSDs:</p>
@@ -42,7 +42,7 @@
 <ol><li><strong>Bind mounts only.</strong> Every data path in <code>docker-compose.yml</code> points directly to the external media volume. There are no Docker named volumes, because named volumes live inside the container runtime’s VM disk on the internal SSD.</li>
 <li><strong>A mount guard before startup.</strong> Before the startup script launches Docker, it verifies that the external SSD is a genuine mounted volume (not an empty directory on the boot disk) and contains a marker file created during drive initialization (which also turns Spotlight indexing off on the drive). If the drive is missing, the stack refuses to start.</li>
 <li><strong>A 60-second watchdog.</strong> A <code>launchd</code> job checks the mount every minute and stops the stack within a minute if the external SSD ever disconnects.</li></ol>
-<figure style="" class="svelte-k7jkgh"><img src="/blog-site/_app/immutable/assets/mac-mini-server-6cb09eb4.svg" alt="Architecture diagram showing phones connecting over Tailscale to an M6 Mac mini server running OrbStack, Immich, and launchd jobs, with all media and database files stored on an external 1 TB NVMe SSD." loading="lazy" style="" class="svelte-k7jkgh">
+<figure style="" class="svelte-k7jkgh"><img src="/blog-site/_app/immutable/assets/mac-mini-server-cd56d204.svg" alt="Architecture diagram showing phones connecting over Tailscale to an M6 Mac mini server running OrbStack, Immich, and launchd jobs, with all media and database files stored on an external 1 TB NVMe SSD." loading="lazy" style="" class="svelte-k7jkgh">
 	<figcaption class="svelte-k7jkgh">Overview of the Mac mini server: software and container images live on the internal disk; all media, database, and AI caches live on the external media SSD.</figcaption>
 </figure>
 <p>Inside Immich, I enabled the <strong>Storage Template</strong> (<code>{{y}}/{{MM}}/{{dd}}/{{filename}}</code>) and assigned a readable <strong>Storage Label</strong> to each account before anyone uploaded a single photo. That way originals land in clean, browsable folders per user instead of opaque UUID directories. The compose file is also structured so additional external drives can be mounted over individual users’ subfolders if I ever expand storage.</p>
@@ -64,7 +64,7 @@
 <td>Checks that the media SSD is mounted; stops the stack if it vanishes</td></tr>
 <tr><td>Nightly ML batch</td>
 <td>Overnight</td>
-<td>Resumes Immich’s AI queues, drains the backlog (up to 2 hours), then pauses them again</td></tr>
+<td>Starts the ML container, runs face recognition (up to 2 hours), then stops it again</td></tr>
 <tr><td>Nightly backup</td>
 <td>Overnight</td>
 <td>Syncs the media SSD to a dedicated backup drive (skips cleanly until one is attached)</td></tr></tbody></table>
@@ -73,57 +73,58 @@
 <p>For remote access, I avoided exposing anything to the public internet—no router port forwarding, no public reverse proxy, and no open ports on the WAN side. Instead, all remote access runs through <strong><a href="https://tailscale.com" rel="nofollow">Tailscale</a></strong> over an encrypted WireGuard mesh:</p>
 <ul><li>My own devices reach the server privately over my tailnet using MagicDNS.</li>
 <li>For a family member, <strong>Tailscale Machine Sharing</strong> shares just this one machine with them—not the rest of my tailnet or home network—and does not count against the free plan’s user limit.</li></ul>
-<p>On the Immich side, I enabled <strong>Folders</strong>, <strong>Tags</strong>, and <strong>Albums</strong> in the web sidebar alongside the main chronological timeline. Once the first test photo uploaded, Immich automatically downloaded its local AI models—<code>ViT-B-32__openai</code> (~1.2 GB) for natural-language Smart Search and <code>buffalo_l</code> for Face Recognition—straight into the external media SSD’s cache. Everything runs locally on the server; nothing is sent to third-party cloud APIs.</p>
+<p>On the Immich side, I enabled <strong>Folders</strong>, <strong>Tags</strong>, and <strong>Albums</strong> in the web sidebar alongside the main chronological timeline. Once the first test photo uploaded, Immich automatically downloaded its local face recognition model (<code>buffalo_l</code>) straight into the external media SSD’s cache. Everything runs locally on the server; nothing is sent to third-party cloud APIs.</p>
 <h2>Taming memory to leave room for agents, workflows, and local models</h2>
 <p>With 24 GB of unified memory, the Mac mini has enough headroom to run agentic tasks, background workflows, and respectable local AI models on demand—but unified memory is shared between macOS, background services, and the GPU. Every gigabyte sitting inside a photo server VM is a gigabyte I cannot give to an agent workflow or a local model.</p>
 <p>Out of the box, the server’s memory footprint was much higher than I wanted:</p>
 <ul><li><strong>Default VM ceiling:</strong> OrbStack defaulted to a <strong>12 GB</strong> VM memory limit (half the machine’s RAM).</li>
 <li><strong>Idle and boot usage:</strong> Even with almost no photos uploaded, OrbStack’s host RAM sat around <strong>2.5–3+ GB</strong> at idle and spiked past <strong>3.6 GB</strong> right after boot (with <code>immich_postgres</code> alone taking <strong>~570 MB</strong>, <code>immich_server</code> <strong>~730–865 MB</strong>, and Linux VM overhead + file cache adding another <strong>~1–1.5 GB</strong>).</li>
 <li><strong>Upload spikes:</strong> As soon as phone uploads triggered face detection and CLIP indexing, <code>immich_machine_learning</code> loaded its models into memory and added another <strong>1–3 GB</strong>, pushing total host usage into the <strong>4–5+ GB</strong> range.</li></ul>
-<p>For a personal server with one or two users, Immich’s defaults are sized for much heavier traffic. Two changes brought that footprint under control without giving up any features:</p>
-<h3>1. Overnight AI batching</h3>
+<p>For a personal server with one or two users, Immich’s defaults are sized for much heavier traffic. Two changes brought that footprint under control, at the cost of one feature I decided I could live without:</p>
+<h3>1. Face recognition once a night, nothing else</h3>
 <p>Instead of letting daytime photo uploads trigger CPU and RAM spikes while I am running agentic workflows or local models, I created a minimal-permission Immich API key (scoped strictly to queue read/update), stored it in the Keychain, and paused the four background ML queues (<code>smartSearch</code>, <code>faceDetection</code>, <code>facialRecognition</code>, and <code>ocr</code>).</p>
-<p>Daytime uploads save originals and generate thumbnails right away with zero AI spikes. Overnight, a scheduled script resumes all four queues, waits until every job finishes, and pauses them again. Because <code>immich_machine_learning</code> stays on standby (~150 MB, ~0% CPU) with its model unload timeout lowered from 300s to <strong>60s</strong>, live Smart Search still works on demand during the day and releases memory a minute later.</p>
+<p>Then I went one step further and turned off Smart Search (natural-language search like “dog on the beach”) and OCR entirely. The only AI feature I actually care about is grouping photos by person, and that does not need to happen the moment a photo lands.</p>
+<p>So the <code>immich_machine_learning</code> container is now <strong>stopped</strong> for most of the day. At 4 AM a scheduled script starts it, waits for it to report healthy, resumes only the two face queues, waits until they drain, then pauses everything and stops the container again. Daytime uploads save originals and generate thumbnails right away; faces show up in the People view the next morning. Browsing, albums, the map, and search by person, place, date, or filename all keep working around the clock, because they read results already stored in Postgres.</p>
 <h3>2. Right-sizing the containers and VM</h3>
-<p>Next, I capped OrbStack’s VM memory from 12 GB down to <strong>4 GB</strong> (<code>orb config set memory_mib 4096</code>) and tuned the container limits in <code>docker-compose.yml</code>:</p>
-<ul><li>Postgres: <code>shared_buffers=128MB</code> and <code>effective_cache_size=512MB</code></li>
-<li>Immich server: <code>NODE_OPTIONS=--max-old-space-size=512</code></li>
-<li>Machine learning: <code>MACHINE_LEARNING_MODEL_TTL=60</code></li></ul>
+<p>Next, I cut OrbStack’s VM from 12 GB and 12 vCPUs down to a <strong>2.5 GB</strong> cap and <strong>4 vCPUs</strong> (<code>orb config set memory_mib 2560</code>, <code>orb config set cpu 4</code>) and tuned the container limits in <code>docker-compose.yml</code>:</p>
+<ul><li>Postgres: <code>shared_buffers=64MB</code>, <code>work_mem=4MB</code>, and <code>effective_cache_size=512MB</code></li>
+<li>Immich server: <code>NODE_OPTIONS=--max-old-space-size=512</code>, plus <code>mimalloc</code> settings that return freed memory to the OS right away</li>
+<li>Machine learning: single-threaded inference and a 60s model unload timeout, so the nightly face run fits inside the 2.5 GB cap</li></ul>
 <p>Here is how memory usage changed from initial startup to the tuned idle state:</p>
 <table><thead><tr><th>Component</th>
 <th>Initial (out of the box)</th>
 <th>Tuned (idle)</th></tr></thead>
 <tbody><tr><td><code>immich_postgres</code></td>
 <td>~570 MB</td>
-<td><strong>~58 MB</strong></td></tr>
+<td><strong>~85 MB</strong></td></tr>
 <tr><td><code>immich_server</code></td>
 <td>~730–865 MB</td>
-<td><strong>~612 MB</strong></td></tr>
+<td><strong>~490 MB</strong></td></tr>
 <tr><td><code>immich_machine_learning</code></td>
 <td>~150 MB idle <em>(+1–3 GB on upload)</em></td>
-<td><strong>~152 MB</strong> <em>(batched overnight)</em></td></tr>
+<td><strong>0 MB</strong> <em>(runs only at 4 AM)</em></td></tr>
 <tr><td><code>immich_redis</code> (Valkey)</td>
 <td>~10 MB</td>
 <td><strong>~10 MB</strong></td></tr>
 <tr><td><strong>Total containers</strong></td>
 <td><strong>~1.5 GB idle (3–4+ GB active)</strong></td>
-<td><strong>~833 MB</strong></td></tr>
+<td><strong>~585 MB</strong></td></tr>
 <tr><td><strong>OrbStack host RAM (VM + cache)</strong></td>
 <td><strong>~2.5–3.6+ GB idle (4–5+ GB active)</strong></td>
-<td><strong>~2.15 GB</strong> <em>(4 GB hard cap)</em></td></tr></tbody></table>
+<td><strong>~1.8 GB</strong> <em>(2.5 GB hard cap)</em></td></tr></tbody></table>
 <p>In theory, smaller Postgres buffers mean slightly more cold reads falling back to the OS cache and NVMe SSD, and a capped Node heap could make a massive one-time bulk import a few minutes slower. In practice, for one or two users on an NVMe SSD, browsing and phone backups are bottlenecked by Wi-Fi and Tailscale, not RAM—and the trade-off leaves <strong>over 20 GB of unified memory</strong> available for agentic tasks, workflows, and local models.</p>
-<p>Even at ~2.15 GB host RAM, most of what remains beyond the ~833 MB of containers is Linux VM overhead from 12 virtual CPUs and unreclaimed page cache. Trimming OrbStack down to 4 vCPUs with a 2.5 GB cap and tightening <code>mimalloc</code> purge settings should shave off another ~500 MB–1 GB whenever I want to push it further.</p></article>
+<p>Most of what remains beyond the ~585 MB of containers is the Linux VM itself and its file cache. When I need every last gigabyte for a large local model, I can stop OrbStack entirely for the duration of the run and get the whole ~1.8 GB back; photo backups simply wait until it comes back up.</p></article>
 </div>
 
 
-		<script type="module" data-sveltekit-hydrate="ozm034">
-			import { start } from "/blog-site/_app/immutable/start-dc66e725.js";
+		<script type="module" data-sveltekit-hydrate="o3oibs">
+			import { start } from "/blog-site/_app/immutable/start-2105b0b2.js";
 
 			start({
 				assets: "/blog-site",
 				env: {},
-				target: document.querySelector('[data-sveltekit-hydrate="ozm034"]').parentNode,
-				version: "1797576223633",
+				target: document.querySelector('[data-sveltekit-hydrate="o3oibs"]').parentNode,
+				version: "1797584815941",
 				hydrate: {
 					node_ids: [0, 4],
 					data: [null,null],
